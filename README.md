@@ -8,7 +8,8 @@ Een Nederlandstalige Python-applicatie voor het verdelen van rechthoekige onderd
 - Onderdelen toevoegen, bewerken en verwijderen met naam, breedte, lengte, dikte, aantal en rotatie-instelling.
 - Meerdere standaard plaatmaten en meerdere plaatdiktes in één plan.
 - CSV importeren en exporteren, inclusief een invulsjabloon.
-- Instelbare zaagbreedte tussen onderdelen en tussen stroken.
+- Instelbare zaagsnede tussen onderdelen en tussen stroken, plus een vrije kantlijn rondom.
+- Prijs per plaat en automatische berekening van de totale plaatprijs.
 - Optimalisatie voor minimale plaatoppervlakte of voor het minste aantal platen.
 - PDF met platenoverzicht, onderdelenlijst, schaaltekeningen en zaagvolgorde per strook.
 - Ook als headless CLI te gebruiken, bijvoorbeeld op een server zonder grafische omgeving.
@@ -38,14 +39,14 @@ pyton-zaagplan
 
 ## Werkwijze in de GUI
 
-1. Open **Plaatmaten** en pas de standaardlijst aan. Elke plaatmaat heeft een breedte, lengte en dikte in millimeters. Gebruik aparte maten voor iedere benodigde dikte.
+1. Gebruik bovenaan **Plaatlengte**, **Plaatbreedte**, **Dikte** en **Prijs per plaat** om snel een maat toe te voegen. Open **Plaatmaten** om de volledige standaardlijst te bewerken. Gebruik aparte maten voor iedere benodigde dikte.
 2. Open **Onderdelen** en voeg de te zagen delen toe. **Lengte** is de afmeting in de Y-richting; bij rotatie worden breedte en lengte verwisseld.
 3. Importeer eventueel een CSV-bestand via **CSV importeren**. Bij een bestaande lijst kun je kiezen tussen vervangen en toevoegen.
-4. Stel de **zaagbreedte** in, bijvoorbeeld 4 mm.
+4. Stel de **zaagsnede** in, bijvoorbeeld 4 mm, en eventueel een vrije **kantlijn rondom**.
 5. Kies het optimalisatiedoel:
    - **Minimale plaatoppervlakte**: eerst zo weinig mogelijk totaal plaatoppervlak en restverlies, daarna minder platen en stroken.
    - **Minimaal aantal platen**: eerst minder platen, daarna minder plaatoppervlak en stroken.
-6. Klik op **Bereken zaagplan en exporteer PDF** en kies de uitvoerlocatie.
+6. Klik op **Print zaagplan / PDF opslaan** en kies de uitvoerlocatie.
 
 De PDF is bedoeld om rechtstreeks aan de medewerker van de zagerij te geven. X- en Y-coördinaten zijn vanaf linksboven gemeten. `[R]` in de tekening betekent dat een onderdeel 90 graden is geroteerd.
 
@@ -70,23 +71,25 @@ Dezelfde rekenkern en PDF-export zijn via de commandoregel beschikbaar:
 
 ```bash
 python3 -m zaagplan.cli examples/onderdelen.csv \
-  --plaat 2440x1220x18 \
-  --plaat 3050x1220x18 \
-  --plaat 2440x1220x12 \
+  --plaat 1220x2440x18 \
+  --plaat 1220x3050x18 \
+  --plaat 1220x2440x12 \
   --zaagbreedte 4 \
+  --kantlijn 0 \
+  --prijs-per-plaat 0 \
   --doel material \
   --output zaagplan.pdf
 ```
 
-Herhaal `--plaat` voor elke beschikbare standaardmaat. De vorm is `BREEDTExLENGTExDIKTE`, bijvoorbeeld `2440x1220x18`. `--doel sheets` kiest voor het minste aantal platen.
+Herhaal `--plaat` voor elke beschikbare standaardmaat. De vorm is `BREEDTExLENGTExDIKTE`, bijvoorbeeld `1220x2440x18` voor een plaat van 1220 mm breed en 2440 mm lang. `--doel sheets` kiest voor het minste aantal platen. `--kantlijn` reserveert een vrije rand rondom en `--prijs-per-plaat` kent dezelfde prijs toe aan elk gebruikt blad voor de totaalberekening.
 
 ## Hoe de optimalisatie werkt
 
 Onderdelen worden eerst per plaatdikte gegroepeerd. Voor elke dikte vergelijkt de optimizer de geschikte plaatmaten met vijf sorteervolgordes en twee rotatievoorkeuren. Onderdelen worden in horizontale stroken geplaatst; bestaande stroken en eerdere platen worden opnieuw benut voordat een nieuwe strook of plaat wordt geopend.
 
-Dit is een deterministische heuristiek voor praktische zaagplannen, geen garantie op een wiskundig optimaal snijplan. Per dikte wordt één plaatmaat voor het volledige deelplan gekozen; verschillende diktes kunnen wel ieder een eigen plaatmaat krijgen. Er is geen rekening gehouden met zaagrichting van houtnerf, randafkorting of een beperkte voorraad platen.
+Dit is een deterministische heuristiek voor praktische zaagplannen, geen garantie op een wiskundig optimaal snijplan. Per dikte wordt één plaatmaat voor het volledige deelplan gekozen; verschillende diktes kunnen wel ieder een eigen plaatmaat krijgen. Er is geen rekening gehouden met zaagrichting van houtnerf of een beperkte voorraad platen. De plaatprijs wordt opgeteld maar is geen optimalisatiedoel.
 
-**Rest- en zaagverlies** in de PDF is de volledige onbenutte plaatruimte: zaagsnedes plus reststukken. De opgegeven zaagbreedte wordt tussen plaatsingen en stroken gereserveerd.
+**Rest- en zaagverlies** in de PDF is de volledige onbenutte plaatruimte: zaagsnedes, kantlijn en reststukken. De opgegeven zaagbreedte wordt tussen plaatsingen en stroken gereserveerd. Bij **kantlijn rondom** blijft de ingestelde rand aan alle vier de plaatkanten vrij; X- en Y-coördinaten blijven vanaf de buitenkant van de plaat gemeten.
 
 ## Tests
 
@@ -95,7 +98,7 @@ python3 -m unittest discover -s tests -v
 python3 -m compileall -q main.py zaagplan tests
 ```
 
-De tests controleren onder meer plaatsingen binnen de plaat, overlappen, zaagruimte, rotatie, aantallen, meerdere diktes, CSV-fouten, CLI-uitvoer en de PDF-structuur.
+De tests controleren onder meer plaatsingen binnen de plaat en kantlijn, overlappen, zaagruimte, rotatie, aantallen, meerdere diktes, plaatprijzen, CSV-fouten, CLI-uitvoer en de PDF-structuur.
 
 ## Projectstructuur
 

@@ -1,5 +1,5 @@
 from .csv_io import read_parts_csv, write_csv_template, write_parts_csv
-from .models import Part, Plan, Placement, Sheet, SheetType, Strip, format_mm
+from .models import Part, Plan, Placement, Sheet, SheetType, Strip, format_mm, format_price
 from .optimizer import optimize
 
 __all__ = [
@@ -10,6 +10,7 @@ __all__ = [
     "SheetType",
     "Strip",
     "format_mm",
+    "format_price",
     "optimize",
     "read_parts_csv",
     "write_csv_template",

@@ -5,7 +5,7 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-from zaagplan.models import Part, SheetType
+from zaagplan.models import Part, SheetType, format_price
 from zaagplan.optimizer import optimize
 from zaagplan.pdf_export import build_pdf, write_pdf
 
@@ -14,8 +14,9 @@ class PdfTests(unittest.TestCase):
     def setUp(self) -> None:
         self.plan = optimize(
             [Part("Kastzijde", 600, 1200, 18, 2), Part("Plank", 400, 500, 18, 2)],
-            [SheetType(1500, 1500, 18, "Testplaat")],
+            [SheetType(1500, 1500, 18, "Testplaat", 42.5)],
             kerf=4,
+            edge_margin=10,
         )
         self.created_at = datetime(2026, 2, 1, 3, 4, tzinfo=timezone.utc)
 
@@ -28,6 +29,8 @@ class PdfTests(unittest.TestCase):
         self.assertIn("Kastzijde", text)
         self.assertIn("01-02-2026 03:04 UTC", text)
         self.assertIn("Strook 1", text)
+        self.assertIn("Kantlijn rondom: 10 mm", text)
+        self.assertIn(f"Totale plaatprijs: {format_price(self.plan.total_price)}", text)
         startxref = int(text.rsplit("startxref\n", 1)[1].splitlines()[0])
         self.assertEqual(text[startxref : startxref + 4], "xref")
 

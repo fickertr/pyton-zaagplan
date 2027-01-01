@@ -32,9 +32,13 @@ def _orientations(instance: PartInstance, prefer_rotated: bool) -> list[tuple[fl
     return [(width, height, rotated, index) for index, (width, height, rotated) in enumerate(options)]
 
 
-def _fits_empty_sheet(instance: PartInstance, sheet_type: SheetType) -> bool:
+def _fits_empty_sheet(instance: PartInstance, sheet_type: SheetType, edge_margin: float) -> bool:
+    usable_width = sheet_type.width - 2 * edge_margin
+    usable_height = sheet_type.height - 2 * edge_margin
+    if usable_width <= 0 or usable_height <= 0:
+        return False
     return any(
-        width <= sheet_type.width + EPSILON and height <= sheet_type.height + EPSILON
+        width <= usable_width + EPSILON and height <= usable_height + EPSILON
         for width, height, _, _ in _orientations(instance, False)
     )
 
@@ -44,16 +48,19 @@ def _best_candidate(
     sheet_index: int,
     instance: PartInstance,
     kerf: float,
+    edge_margin: float,
     prefer_rotated: bool,
 ) -> _Candidate | None:
     candidates: list[_Candidate] = []
     sheet_type = sheet.sheet_type
+    right = sheet_type.width - edge_margin
+    bottom = sheet_type.height - edge_margin
 
     for strip_index, strip in enumerate(sheet.strips):
-        x = strip.width_used + (kerf if strip.placements else 0.0)
+        x = strip.width_used + (kerf if strip.placements else edge_margin)
         for width, height, rotated, penalty in _orientations(instance, prefer_rotated):
-            if height <= strip.height + EPSILON and x + width <= sheet_type.width + EPSILON:
-                remaining = max(0.0, sheet_type.width - x - width)
+            if height <= strip.height + EPSILON and x + width <= right + EPSILON:
+                remaining = max(0.0, right - x - width)
                 vertical_remaining = max(0.0, strip.height - height)
                 candidates.append(
                     _Candidate(
@@ -72,20 +79,20 @@ def _best_candidate(
         last_strip = sheet.strips[-1]
         y = last_strip.y + last_strip.height + kerf
     else:
-        y = 0.0
+        y = edge_margin
 
     for width, height, rotated, penalty in _orientations(instance, prefer_rotated):
-        if y + height <= sheet_type.height + EPSILON and width <= sheet_type.width + EPSILON:
+        if y + height <= bottom + EPSILON and edge_margin + width <= right + EPSILON:
             candidates.append(
                 _Candidate(
                     sheet_index=sheet_index,
                     strip_index=None,
-                    x=0.0,
+                    x=edge_margin,
                     y=y,
                     width=width,
                     height=height,
                     rotated=rotated,
-                    score=(sheet_index, 1, penalty, height, sheet_type.width - width, y),
+                    score=(sheet_index, 1, penalty, height, right - edge_margin - width, y),
                 )
             )
 
@@ -135,6 +142,7 @@ def _pack(
     instances: list[PartInstance],
     sheet_type: SheetType,
     kerf: float,
+    edge_margin: float,
     strategy: str,
     prefer_rotated: bool,
 ) -> list[Sheet]:
@@ -144,7 +152,7 @@ def _pack(
     for instance in ordered:
         candidates = []
         for sheet_index, sheet in enumerate(sheets):
-            candidate = _best_candidate(sheet, sheet_index, instance, kerf, prefer_rotated)
+            candidate = _best_candidate(sheet, sheet_index, instance, kerf, edge_margin, prefer_rotated)
             if candidate is not None:
                 candidates.append(candidate)
 
@@ -154,7 +162,7 @@ def _pack(
             continue
 
         new_sheet = Sheet(number=len(sheets) + 1, sheet_type=sheet_type)
-        candidate = _best_candidate(new_sheet, len(sheets), instance, kerf, prefer_rotated)
+        candidate = _best_candidate(new_sheet, len(sheets), instance, kerf, edge_margin, prefer_rotated)
         if candidate is None:
             raise ValueError(f"Onderdeel {instance.label} past niet op de geselecteerde plaatmaat.")
         sheets.append(new_sheet)
@@ -196,6 +204,7 @@ def optimize(
     sheet_types: list[SheetType] | tuple[SheetType, ...],
     kerf: float = 4.0,
     goal: str = "material",
+    edge_margin: float = 0.0,
 ) -> Plan:
     part_tuple = tuple(parts)
     sheet_tuple = tuple(sheet_types)
@@ -205,6 +214,8 @@ def optimize(
         raise ValueError("Voeg minstens één plaatmaat toe.")
     if not isfinite(kerf) or kerf < 0:
         raise ValueError("Zaagbreedte moet een niet-negatief, eindig getal zijn.")
+    if not isfinite(edge_margin) or edge_margin < 0:
+        raise ValueError("Kantlijn rondom moet een niet-negatief, eindig getal zijn.")
     if goal not in GOALS:
         raise ValueError(f"Onbekend optimalisatiedoel: {goal}.")
 
@@ -220,13 +231,13 @@ def optimize(
         viable = [
             sheet
             for sheet in compatible
-            if all(_fits_empty_sheet(instance, sheet) for instance in instances)
+            if all(_fits_empty_sheet(instance, sheet, edge_margin) for instance in instances)
         ]
         if not viable:
             labels = ", ".join(sorted({instance.label for instance in instances}))
             raise ValueError(
                 f"Geen enkele plaatmaat van {thickness:g} mm kan alle onderdelen passen: {labels}. "
-                "Kies een grotere plaatmaat of sta rotatie toe."
+                "Kies een grotere plaatmaat, verklein de kantlijn of sta rotatie toe."
             )
 
         best_sheets: list[Sheet] | None = None
@@ -234,7 +245,7 @@ def optimize(
         for sheet_type in viable:
             for strategy in STRATEGIES:
                 for prefer_rotated in (False, True):
-                    candidate_sheets = _pack(instances, sheet_type, kerf, strategy, prefer_rotated)
+                    candidate_sheets = _pack(instances, sheet_type, kerf, edge_margin, strategy, prefer_rotated)
                     candidate_score = _score(candidate_sheets, goal)
                     if best_score is None or candidate_score < best_score:
                         best_sheets = candidate_sheets
@@ -247,7 +258,7 @@ def optimize(
     for number, sheet in enumerate(result_sheets, start=1):
         sheet.number = number
 
-    plan = Plan(parts=part_tuple, sheets=result_sheets, kerf=kerf, goal=goal)
+    plan = Plan(parts=part_tuple, sheets=result_sheets, kerf=kerf, goal=goal, edge_margin=edge_margin)
     if plan.placed_parts != plan.total_parts:
         raise RuntimeError("Niet alle onderdelen zijn geplaatst.")
     return plan

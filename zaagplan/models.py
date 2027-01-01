@@ -11,6 +11,12 @@ def format_mm(value: float) -> str:
     return text.replace(".", ",")
 
 
+def format_price(value: float) -> str:
+    whole, decimals = f"{value:.2f}".split(".")
+    formatted_whole = f"{int(whole):,}".replace(",", ".")
+    return f"€ {formatted_whole},{decimals}"
+
+
 def thickness_key(value: float) -> float:
     return round(value, 3)
 
@@ -20,17 +26,24 @@ def _validate_positive(value: float, name: str) -> None:
         raise ValueError(f"{name} moet een positief, eindig getal zijn.")
 
 
+def _validate_nonnegative(value: float, name: str) -> None:
+    if not isfinite(value) or value < 0:
+        raise ValueError(f"{name} moet een niet-negatief, eindig getal zijn.")
+
+
 @dataclass(frozen=True)
 class SheetType:
     width: float
     height: float
     thickness: float
     name: str = ""
+    price: float = 0.0
 
     def __post_init__(self) -> None:
         _validate_positive(self.width, "Plaatbreedte")
         _validate_positive(self.height, "Plaatlengte")
         _validate_positive(self.thickness, "Plaatdikte")
+        _validate_nonnegative(self.price, "Prijs per plaat")
 
     @property
     def area(self) -> float:
@@ -138,6 +151,7 @@ class Plan:
     sheets: list[Sheet]
     kerf: float
     goal: str
+    edge_margin: float = 0.0
 
     @property
     def total_parts(self) -> int:
@@ -168,3 +182,7 @@ class Plan:
     @property
     def strip_count(self) -> int:
         return sum(len(sheet.strips) for sheet in self.sheets)
+
+    @property
+    def total_price(self) -> float:
+        return sum(sheet.sheet_type.price for sheet in self.sheets)

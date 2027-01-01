@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 from collections.abc import Sequence
+from dataclasses import replace
+from pathlib import Path
 
 from .csv_io import read_parts_csv
-from .models import SheetType, format_mm
+from .models import SheetType, format_mm, format_price
 from .optimizer import optimize
 from .pdf_export import write_pdf
 
@@ -37,6 +38,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Beschikbare plaatmaat in mm; herhaal deze optie voor meerdere maten",
     )
     parser.add_argument("--zaagbreedte", type=float, default=4.0, help="Zaagbreedte in mm (standaard: 4)")
+    parser.add_argument("--kantlijn", type=float, default=0.0, help="Vrije kantlijn rondom in mm (standaard: 0)")
+    parser.add_argument(
+        "--prijs-per-plaat",
+        type=float,
+        default=0.0,
+        help="Prijs in euro voor elke gebruikte plaat (standaard: 0)",
+    )
     parser.add_argument(
         "--doel",
         choices=("material", "sheets"),
@@ -52,7 +60,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         parts = read_parts_csv(args.csv)
-        plan = optimize(parts, args.plaat, kerf=args.zaagbreedte, goal=args.doel)
+        sheet_types = [replace(sheet, price=args.prijs_per_plaat) for sheet in args.plaat]
+        plan = optimize(
+            parts,
+            sheet_types,
+            kerf=args.zaagbreedte,
+            goal=args.doel,
+            edge_margin=args.kantlijn,
+        )
         destination = write_pdf(plan, args.output)
     except (OSError, ValueError) as error:
         parser.exit(1, f"Fout: {error}\n")
@@ -60,7 +75,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(
         f"Zaagplan opgeslagen als {destination}: {plan.placed_parts} onderdelen, "
         f"{len(plan.sheets)} platen, {plan.strip_count} stroken, "
-        f"benutting {plan.utilization * 100:.1f}%, zaagbreedte {format_mm(plan.kerf)} mm."
+        f"benutting {plan.utilization * 100:.1f}%, zaagbreedte {format_mm(plan.kerf)} mm, "
+        f"plaatprijs {format_price(plan.total_price)}."
     )
     return 0
 

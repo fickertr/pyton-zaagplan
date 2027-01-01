@@ -32,6 +32,10 @@ class CliTests(unittest.TestCase):
                     "1000x1000x18",
                     "--zaagbreedte",
                     "4",
+                    "--kantlijn",
+                    "10",
+                    "--prijs-per-plaat",
+                    "12.5",
                     "--doel",
                     "material",
                     "--output",
@@ -40,7 +44,11 @@ class CliTests(unittest.TestCase):
             )
             self.assertEqual(result, 0)
             self.assertTrue(destination.is_file())
-            self.assertTrue(destination.read_bytes().startswith(b"%PDF-1.4"))
+            data = destination.read_bytes()
+            self.assertTrue(data.startswith(b"%PDF-1.4"))
+            text = data.decode("cp1252")
+            self.assertIn("Kantlijn rondom: 10 mm", text)
+            self.assertIn("Totale plaatprijs: € 25,00", text)
 
 
 if __name__ == "__main__":

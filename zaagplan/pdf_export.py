@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .models import Plan, Sheet, format_mm
+from .models import Plan, Sheet, format_mm, format_price
 
 PAGE_WIDTH = 595.28
 PAGE_HEIGHT = 841.89
@@ -233,13 +233,17 @@ def _add_summary(layout: _Layout, plan: Plan, created_at: datetime | None) -> No
         11,
         True,
     )
-    layout.text(f"Zaagbreedte: {format_mm(plan.kerf)} mm | Doel: {_goal_label(plan.goal)}", 9)
+    layout.text(
+        f"Zaagbreedte: {format_mm(plan.kerf)} mm | Kantlijn rondom: {format_mm(plan.edge_margin)} mm | "
+        f"Doel: {_goal_label(plan.goal)}",
+        9,
+    )
     layout.text(
         f"Totale benutting: {_decimal(plan.utilization * 100, 1)}% | "
         f"Rest- en zaagverlies: {_decimal(plan.waste_area / 1_000_000, 3)} m2",
         9,
-        gap=22,
     )
+    layout.text(f"Totale plaatprijs: {format_price(plan.total_price)}", 9, gap=22)
 
     layout.text("Platenoverzicht", 12, True, gap=20)
     layout.row(
@@ -270,11 +274,11 @@ def _add_summary(layout: _Layout, plan: Plan, created_at: datetime | None) -> No
     layout.row(
         [
             ("Onderdeel", MARGIN, 175),
-            ("Breedte", 220, 60),
-            ("Lengte", 285, 60),
+            ("Lengte", 220, 60),
+            ("Breedte", 285, 60),
             ("Dikte", 350, 55),
             ("Aantal", 410, 45),
-            ("Roteren", 465, 60),
+            ("Mag draaien", 465, 60),
         ],
         True,
     )
@@ -282,8 +286,8 @@ def _add_summary(layout: _Layout, plan: Plan, created_at: datetime | None) -> No
         layout.row(
             [
                 (part.label, MARGIN, 175),
-                (format_mm(part.width), 220, 60),
-                (format_mm(part.height), 285, 60),
+                (format_mm(part.height), 220, 60),
+                (format_mm(part.width), 285, 60),
                 (format_mm(part.thickness), 350, 55),
                 (str(part.quantity), 410, 45),
                 ("ja" if part.allow_rotation else "nee", 465, 60),
@@ -292,8 +296,8 @@ def _add_summary(layout: _Layout, plan: Plan, created_at: datetime | None) -> No
 
     layout.space(10)
     layout.text(
-        "Coördinaten X/Y zijn in millimeters vanaf linksboven gemeten. "
-        "De opgegeven zaagbreedte is tussen onderdelen en stroken gereserveerd.",
+        "Coördinaten X/Y zijn in millimeters vanaf linksboven gemeten. De zaagbreedte is tussen "
+        "onderdelen en stroken gereserveerd; de kantlijn blijft rondom vrij.",
         8,
         gap=13,
     )
@@ -336,7 +340,7 @@ def _draw_sheet(canvas: _PdfCanvas, sheet: Sheet, top: float) -> float:
     return bottom
 
 
-def _add_sheet(layout: _Layout, sheet: Sheet, kerf: float) -> None:
+def _add_sheet(layout: _Layout, sheet: Sheet, kerf: float, edge_margin: float) -> None:
     title = f"Plaat {sheet.number} - zaaglijst"
     layout.new_page(title)
     layout.continuation_title = f"Plaat {sheet.number} - zaaglijst vervolg"
@@ -346,6 +350,7 @@ def _add_sheet(layout: _Layout, sheet: Sheet, kerf: float) -> None:
         f"Rest- en zaagverlies: {_decimal(sheet.waste_area / 1_000_000, 3)} m2",
         9,
     )
+    layout.text(f"Plaatprijs: {format_price(sheet.sheet_type.price)}", 9)
     layout.text("Schaaltekening; [R] betekent 90 graden geroteerd.", 8, gap=14)
     diagram_bottom = _draw_sheet(layout.canvas, sheet, layout.y)
     layout.y = diagram_bottom - 20
@@ -353,7 +358,7 @@ def _add_sheet(layout: _Layout, sheet: Sheet, kerf: float) -> None:
     layout.text("Zaagvolgorde per strook", 12, True, gap=20)
     layout.text(
         f"Zaag eerst de stroken op de aangegeven Y-posities. Zaag daarna de onderdelen op X; "
-        f"reserveer {format_mm(kerf)} mm zaagbreedte.",
+        f"reserveer {format_mm(kerf)} mm zaagbreedte en {format_mm(edge_margin)} mm kantlijn rondom.",
         8,
         gap=18,
     )
@@ -397,7 +402,7 @@ def build_pdf(plan: Plan, created_at: datetime | None = None) -> bytes:
     layout = _Layout(canvas, "Zaagplan - overzicht")
     _add_summary(layout, plan, created_at)
     for sheet in plan.sheets:
-        _add_sheet(layout, sheet, plan.kerf)
+        _add_sheet(layout, sheet, plan.kerf, plan.edge_margin)
     return canvas.build()
 
 
