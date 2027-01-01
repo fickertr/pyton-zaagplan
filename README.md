@@ -1,5 +1,108 @@
 # Pyton Zaagplan
 
-Python-applicatie voor het plannen van plaatonderdelen op standaard platen, met een grafische interface, CSV-import en PDF-zaaglijsten.
+Een Nederlandstalige Python-applicatie voor het verdelen van rechthoekige onderdelen over standaard platen. De applicatie maakt strokenindelingen met rotatie en zaagbreedte, en exporteert een PDF met een schaaltekening en een concrete zaaglijst voor de zagerij.
 
-De projectbasis is aanwezig. De applicatie wordt via pull requests toegevoegd.
+## Mogelijkheden
+
+- Grafische interface met Tkinter; geen externe Python-packages nodig.
+- Onderdelen toevoegen, bewerken en verwijderen met naam, breedte, lengte, dikte, aantal en rotatie-instelling.
+- Meerdere standaard plaatmaten en meerdere plaatdiktes in één plan.
+- CSV importeren en exporteren, inclusief een invulsjabloon.
+- Instelbare zaagbreedte tussen onderdelen en tussen stroken.
+- Optimalisatie voor minimale plaatoppervlakte of voor het minste aantal platen.
+- PDF met platenoverzicht, onderdelenlijst, schaaltekeningen en zaagvolgorde per strook.
+- Ook als headless CLI te gebruiken, bijvoorbeeld op een server zonder grafische omgeving.
+
+## Snel starten
+
+Gebruik Python 3.10 of nieuwer. Op Windows en macOS zit Tkinter normaal bij Python. Op Linux installeer je het systeempakket voor Tkinter, bijvoorbeeld op Ubuntu/Debian:
+
+```bash
+sudo apt install python3-tk
+```
+
+Start de applicatie vanuit de projectmap:
+
+```bash
+python3 main.py
+```
+
+Of installeer het project in een virtuele omgeving:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
+pyton-zaagplan
+```
+
+## Werkwijze in de GUI
+
+1. Open **Plaatmaten** en pas de standaardlijst aan. Elke plaatmaat heeft een breedte, lengte en dikte in millimeters. Gebruik aparte maten voor iedere benodigde dikte.
+2. Open **Onderdelen** en voeg de te zagen delen toe. **Lengte** is de afmeting in de Y-richting; bij rotatie worden breedte en lengte verwisseld.
+3. Importeer eventueel een CSV-bestand via **CSV importeren**. Bij een bestaande lijst kun je kiezen tussen vervangen en toevoegen.
+4. Stel de **zaagbreedte** in, bijvoorbeeld 4 mm.
+5. Kies het optimalisatiedoel:
+   - **Minimale plaatoppervlakte**: eerst zo weinig mogelijk totaal plaatoppervlak en restverlies, daarna minder platen en stroken.
+   - **Minimaal aantal platen**: eerst minder platen, daarna minder plaatoppervlak en stroken.
+6. Klik op **Bereken zaagplan en exporteer PDF** en kies de uitvoerlocatie.
+
+De PDF is bedoeld om rechtstreeks aan de medewerker van de zagerij te geven. X- en Y-coördinaten zijn vanaf linksboven gemeten. `[R]` in de tekening betekent dat een onderdeel 90 graden is geroteerd.
+
+## CSV-formaat
+
+Het voorbeeld staat in [`examples/onderdelen.csv`](examples/onderdelen.csv). Gebruik bij voorkeur een puntkomma als scheidingsteken; komma's en tabs worden ook herkend. Decimale kommas en de suffix `mm` worden geaccepteerd.
+
+```csv
+label;breedte;lengte;dikte;aantal;roteren
+Kastzijde;600;2200;18;2;ja
+Plank;500;800;18;4;ja
+Achterwand;1200;600;12;1;nee
+```
+
+Verplichte kolommen: `label`, `breedte`, `lengte` en `dikte`. `aantal` is optioneel en standaard 1. `roteren` is optioneel en standaard `ja`; gebruik `ja`/`nee`, `true`/`false` of `1`/`0`.
+
+De koppen `naam` en `onderdeel` zijn aliassen voor `label`, `hoogte` is een alias voor `lengte`, en `plaatdikte` is een alias voor `dikte`. Met **CSV-sjabloon** in de GUI maak je een nieuw voorbeeldbestand.
+
+## CLI zonder GUI
+
+Dezelfde rekenkern en PDF-export zijn via de commandoregel beschikbaar:
+
+```bash
+python3 -m zaagplan.cli examples/onderdelen.csv \
+  --plaat 2440x1220x18 \
+  --plaat 3050x1220x18 \
+  --plaat 2440x1220x12 \
+  --zaagbreedte 4 \
+  --doel material \
+  --output zaagplan.pdf
+```
+
+Herhaal `--plaat` voor elke beschikbare standaardmaat. De vorm is `BREEDTExLENGTExDIKTE`, bijvoorbeeld `2440x1220x18`. `--doel sheets` kiest voor het minste aantal platen.
+
+## Hoe de optimalisatie werkt
+
+Onderdelen worden eerst per plaatdikte gegroepeerd. Voor elke dikte vergelijkt de optimizer de geschikte plaatmaten met vijf sorteervolgordes en twee rotatievoorkeuren. Onderdelen worden in horizontale stroken geplaatst; bestaande stroken en eerdere platen worden opnieuw benut voordat een nieuwe strook of plaat wordt geopend.
+
+Dit is een deterministische heuristiek voor praktische zaagplannen, geen garantie op een wiskundig optimaal snijplan. Per dikte wordt één plaatmaat voor het volledige deelplan gekozen; verschillende diktes kunnen wel ieder een eigen plaatmaat krijgen. Er is geen rekening gehouden met zaagrichting van houtnerf, randafkorting of een beperkte voorraad platen.
+
+**Rest- en zaagverlies** in de PDF is de volledige onbenutte plaatruimte: zaagsnedes plus reststukken. De opgegeven zaagbreedte wordt tussen plaatsingen en stroken gereserveerd.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+python3 -m compileall -q main.py zaagplan tests
+```
+
+De tests controleren onder meer plaatsingen binnen de plaat, overlappen, zaagruimte, rotatie, aantallen, meerdere diktes, CSV-fouten, CLI-uitvoer en de PDF-structuur.
+
+## Projectstructuur
+
+- `zaagplan/models.py`: plaat-, onderdelen- en zaagplandata.
+- `zaagplan/optimizer.py`: strokenheuristiek en plaatkeuze.
+- `zaagplan/csv_io.py`: CSV-import, -export en sjabloon.
+- `zaagplan/pdf_export.py`: zelfstandige PDF-generator.
+- `zaagplan/gui.py`: Tkinter-interface.
+- `zaagplan/cli.py`: headless commandoregelinterface.
+- `tests/`: automatische tests.

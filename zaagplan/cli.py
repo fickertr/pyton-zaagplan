@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from collections.abc import Sequence
+
+from .csv_io import read_parts_csv
+from .models import SheetType, format_mm
+from .optimizer import optimize
+from .pdf_export import write_pdf
+
+
+def parse_sheet_spec(value: str) -> SheetType:
+    normalized = value.strip().lower().replace("×", "x").replace(" ", "")
+    fields = normalized.split("x")
+    if len(fields) != 3:
+        raise argparse.ArgumentTypeError("Gebruik de vorm BREEDTExLENGTExDIKTE, bijvoorbeeld 2440x1220x18.")
+    try:
+        width, height, thickness = (float(field.replace(",", ".")) for field in fields)
+        return SheetType(width, height, thickness)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"Ongeldige plaatmaat: {value!r}.") from error
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="zaagplan-cli",
+        description="Maak van een onderdelen-CSV een geoptimaliseerd PDF-zaagplan.",
+    )
+    parser.add_argument("csv", type=Path, help="CSV-bestand met onderdelen")
+    parser.add_argument(
+        "--plaat",
+        action="append",
+        required=True,
+        type=parse_sheet_spec,
+        metavar="B x L x D",
+        help="Beschikbare plaatmaat in mm; herhaal deze optie voor meerdere maten",
+    )
+    parser.add_argument("--zaagbreedte", type=float, default=4.0, help="Zaagbreedte in mm (standaard: 4)")
+    parser.add_argument(
+        "--doel",
+        choices=("material", "sheets"),
+        default="material",
+        help="material = minste plaatoppervlakte, sheets = minste platen",
+    )
+    parser.add_argument("-o", "--output", type=Path, default=Path("zaagplan.pdf"), help="PDF-uitvoerbestand")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        parts = read_parts_csv(args.csv)
+        plan = optimize(parts, args.plaat, kerf=args.zaagbreedte, goal=args.doel)
+        destination = write_pdf(plan, args.output)
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"Fout: {error}\n")
+
+    print(
+        f"Zaagplan opgeslagen als {destination}: {plan.placed_parts} onderdelen, "
+        f"{len(plan.sheets)} platen, {plan.strip_count} stroken, "
+        f"benutting {plan.utilization * 100:.1f}%, zaagbreedte {format_mm(plan.kerf)} mm."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
