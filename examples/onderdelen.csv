@@ -1,0 +1,5 @@
+label;breedte;lengte;dikte;aantal;roteren
+Kastzijde;600;2200;18;2;ja
+Plank;500;800;18;4;ja
+Ladefront;600;200;18;2;ja
+Achterwand;1200;600;12;1;nee

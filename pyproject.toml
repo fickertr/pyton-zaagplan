@@ -9,3 +9,10 @@ description = "Zaagplannen voor plaatonderdelen met CSV-import en PDF-export"
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{name = "fickertr"}]
+
+[project.scripts]
+pyton-zaagplan = "zaagplan.gui:main"
+zaagplan-cli = "zaagplan.cli:main"
+
+[tool.setuptools]
+packages = ["zaagplan"]
