@@ -8,6 +8,7 @@ from pathlib import Path
 from .csv_io import read_parts_csv
 from .models import SheetType, format_mm, format_price
 from .optimizer import optimize
+from .panel_saw import panel_saw_cuts
 from .pdf_export import write_pdf
 
 
@@ -72,9 +73,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (OSError, ValueError) as error:
         parser.exit(1, f"Fout: {error}\n")
 
+    cut_count = sum(len(panel_saw_cuts(sheet, plan.kerf, plan.edge_margin)) for sheet in plan.sheets)
     print(
         f"Zaagplan opgeslagen als {destination}: {plan.placed_parts} onderdelen, "
-        f"{len(plan.sheets)} platen, {plan.strip_count} stroken, "
+        f"{len(plan.sheets)} platen, {plan.strip_count} stroken, {cut_count} volledige snedes, "
         f"benutting {plan.utilization * 100:.1f}%, zaagbreedte {format_mm(plan.kerf)} mm, "
         f"plaatprijs {format_price(plan.total_price)}."
     )

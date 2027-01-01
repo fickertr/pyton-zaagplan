@@ -11,7 +11,7 @@ Een Nederlandstalige Python-applicatie voor het verdelen van rechthoekige onderd
 - Instelbare zaagsnede tussen onderdelen en tussen stroken, plus een vrije kantlijn rondom.
 - Prijs per plaat en automatische berekening van de totale plaatprijs.
 - Optimalisatie voor minimale plaatoppervlakte of voor het minste aantal platen.
-- PDF met platenoverzicht, onderdelenlijst, schaaltekeningen en zaagvolgorde per strook.
+- PDF met platenoverzicht, onderdelenlijst, schaaltekeningen en een genummerde platenzaagvolgorde met uitsluitend volledige kant-tot-kant snedes.
 - Ook als headless CLI te gebruiken, bijvoorbeeld op een server zonder grafische omgeving.
 
 ## Snel starten
@@ -48,7 +48,7 @@ pyton-zaagplan
    - **Minimaal aantal platen**: eerst minder platen, daarna minder plaatoppervlak en stroken.
 6. Klik op **Print zaagplan / PDF opslaan** en kies de uitvoerlocatie.
 
-De PDF is bedoeld om rechtstreeks aan de medewerker van de zagerij te geven. X- en Y-coördinaten zijn vanaf linksboven gemeten. `[R]` in de tekening betekent dat een onderdeel 90 graden is geroteerd.
+De PDF is bedoeld om rechtstreeks aan de medewerker van de zagerij te geven. X- en Y-coördinaten zijn vanaf linksboven gemeten. `[R]` in de tekening betekent dat een onderdeel 90 graden is geroteerd. Elke plaat heeft een genummerde zaagstappenlijst met het werkstuk, de snedepositie en het volledige bereik van iedere snede.
 
 ## CSV-formaat
 
@@ -83,6 +83,12 @@ python3 -m zaagplan.cli examples/onderdelen.csv \
 
 Herhaal `--plaat` voor elke beschikbare standaardmaat. De vorm is `BREEDTExLENGTExDIKTE`, bijvoorbeeld `1220x2440x18` voor een plaat van 1220 mm breed en 2440 mm lang. `--doel sheets` kiest voor het minste aantal platen. `--kantlijn` reserveert een vrije rand rondom en `--prijs-per-plaat` kent dezelfde prijs toe aan elk gebruikt blad voor de totaalberekening.
 
+## Platenzaag: volledige snedes
+
+De planner is beperkt tot guillotine-/kant-tot-kant-bewerkingen. Voor iedere plaat genereert de applicatie een gevalideerde volgorde: eerst eventueel de kantlijn, daarna volledige stroken over de huidige plaatbreedte, vervolgens volledige kolommen over de strookhoogte en tot slot zo nodig een volledige trimsnede om een onderdeel op lengte te brengen. Elke snede loopt volledig door het op dat moment genoemde werkstuk; inzinkingen of gedeeltelijke snedes zijn niet nodig.
+
+De PDF toont per stap het werkstuk, de X- of Y-positie en het volledige bereik. Onderdeelposities per strook staan daarna als extra controle in dezelfde zaaglijst.
+
 ## Hoe de optimalisatie werkt
 
 Onderdelen worden eerst per plaatdikte gegroepeerd. Voor elke dikte vergelijkt de optimizer de geschikte plaatmaten met vijf sorteervolgordes en twee rotatievoorkeuren. Onderdelen worden in horizontale stroken geplaatst; bestaande stroken en eerdere platen worden opnieuw benut voordat een nieuwe strook of plaat wordt geopend.
@@ -98,12 +104,13 @@ python3 -m unittest discover -s tests -v
 python3 -m compileall -q main.py zaagplan tests
 ```
 
-De tests controleren onder meer plaatsingen binnen de plaat en kantlijn, overlappen, zaagruimte, rotatie, aantallen, meerdere diktes, plaatprijzen, CSV-fouten, CLI-uitvoer en de PDF-structuur.
+De tests controleren onder meer plaatsingen binnen de plaat en kantlijn, overlappen, zaagruimte, rotatie, aantallen, meerdere diktes, plaatprijzen, volledige platenzaagsnedes, CSV-fouten, CLI-uitvoer en de PDF-structuur.
 
 ## Projectstructuur
 
 - `zaagplan/models.py`: plaat-, onderdelen- en zaagplandata.
 - `zaagplan/optimizer.py`: strokenheuristiek en plaatkeuze.
+- `zaagplan/panel_saw.py`: validatie en stappenlijst voor volledige kant-tot-kant snedes.
 - `zaagplan/csv_io.py`: CSV-import, -export en sjabloon.
 - `zaagplan/pdf_export.py`: zelfstandige PDF-generator.
 - `zaagplan/gui.py`: Tkinter-interface.

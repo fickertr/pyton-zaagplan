@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .models import Plan, Sheet, format_mm, format_price
+from .panel_saw import panel_saw_cuts
 
 PAGE_WIDTH = 595.28
 PAGE_HEIGHT = 841.89
@@ -307,6 +308,12 @@ def _add_summary(layout: _Layout, plan: Plan, created_at: datetime | None) -> No
         8,
         gap=13,
     )
+    layout.text(
+        "Platenzaag: iedere snede loopt volledig van kant tot kant door het huidige werkstuk. "
+        "De stappen per plaat staan in de bijbehorende zaaglijst.",
+        8,
+        gap=13,
+    )
 
 
 def _draw_sheet(canvas: _PdfCanvas, sheet: Sheet, top: float) -> float:
@@ -355,13 +362,40 @@ def _add_sheet(layout: _Layout, sheet: Sheet, kerf: float, edge_margin: float) -
     diagram_bottom = _draw_sheet(layout.canvas, sheet, layout.y)
     layout.y = diagram_bottom - 20
 
-    layout.text("Zaagvolgorde per strook", 12, True, gap=20)
+    cuts = panel_saw_cuts(sheet, kerf, edge_margin)
+    layout.text("Platenzaag - volledige kant-tot-kant snedes", 12, True, gap=20)
     layout.text(
-        f"Zaag eerst de stroken op de aangegeven Y-posities. Zaag daarna de onderdelen op X; "
-        f"reserveer {format_mm(kerf)} mm zaagbreedte en {format_mm(edge_margin)} mm kantlijn rondom.",
+        "Voer de stappen in volgorde uit. Elke snede loopt volledig door het genoemde werkstuk. "
+        f"Reserveer {format_mm(kerf)} mm zaagbreedte en {format_mm(edge_margin)} mm kantlijn rondom.",
         8,
         gap=18,
     )
+    layout.row(
+        [
+            ("Stap", MARGIN, 35),
+            ("Werkstuk", 75, 140),
+            ("Snede", 220, 90),
+            ("Volledig bereik", 315, 220),
+        ],
+        True,
+        8,
+    )
+    for cut in cuts:
+        layout.row(
+            [
+                (str(cut.sequence), MARGIN, 35),
+                (cut.workpiece.label, 75, 140),
+                (cut.description, 220, 90),
+                (cut.reach, 315, 220),
+            ],
+            size=8,
+        )
+    if not cuts:
+        layout.text("Geen snedes nodig; het onderdeel vult de bruikbare plaat volledig.", 9, gap=16)
+
+    layout.space(10)
+    layout.text("Onderdeelposities per strook", 12, True, gap=20)
+    layout.text("Onderstaande X/Y-posities zijn een controle op de volledige zaagvolgorde hierboven.", 8, gap=18)
 
     for strip in sheet.strips:
         layout.text(

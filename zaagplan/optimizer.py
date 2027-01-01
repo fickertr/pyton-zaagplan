@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from math import isfinite
 
 from .models import EPSILON, Part, PartInstance, Placement, Plan, Sheet, SheetType, Strip, thickness_key
+from .panel_saw import validate_panel_saw_sheet
 
 STRATEGIES = ("area", "long_side", "short_side", "width", "height")
 GOALS = ("material", "sheets")
@@ -257,6 +258,7 @@ def optimize(
 
     for number, sheet in enumerate(result_sheets, start=1):
         sheet.number = number
+        validate_panel_saw_sheet(sheet, kerf, edge_margin)
 
     plan = Plan(parts=part_tuple, sheets=result_sheets, kerf=kerf, goal=goal, edge_margin=edge_margin)
     if plan.placed_parts != plan.total_parts:

@@ -494,6 +494,7 @@ class ZaagplanApp:
             f"{plan.placed_parts} onderdelen op {len(plan.sheets)} platen en {plan.strip_count} stroken.",
             f"Totale benutting: {plan.utilization * 100:.1f}% | Rest- en zaagverlies: {plan.waste_area / 1_000_000:.3f} m².",
             f"Kantlijn rondom: {format_mm(plan.edge_margin)} mm | Totale plaatprijs: {format_price(plan.total_price)}.",
+            "Zaagwijze: platenzaag - uitsluitend volledige kant-tot-kant snedes op het huidige werkstuk.",
         ]
         for sheet in plan.sheets[:6]:
             lines.append(
